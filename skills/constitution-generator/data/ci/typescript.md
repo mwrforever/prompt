@@ -7,12 +7,12 @@
 ## 快层（pre-commit · 仅暂存文件）
 
 - 通用文本卫生钩子（pre-commit-hooks 官方集）：trailing-whitespace / end-of-file-fixer / check-yaml（pnpm-lock.yaml 多文档生成物豁免）/ check-json（tsconfig*.json 为 JSONC 豁免严格解析）/ mixed-line-ending `--fix=lf` / detect-private-key / no-commit-to-branch
-- prettier --check + eslint --no-warn-ignored --max-warnings 0，仅对暂存文件（`pnpm -C <子项目>` 免 cd 路径换算）
+- prettier --check + eslint（非类型感知快检配置 `eslint.fast.config.js` + `--no-warn-ignored --max-warnings 0`）+ stylelint（`--max-warnings=0`），仅对暂存文件（`pnpm -C <子项目>` 免 cd 路径换算）；`bash -c '...' bash` 末尾裸 `bash` 为 `$0` 占位（防吞首个暂存文件名）
 
 ```yaml
 - id: web-eslint
-  name: eslint（暂存文件）
-  entry: bash -c 'f=(); for p in "$@"; do f+=("${p#<子项目>/}"); done; pnpm -C <子项目> exec eslint --no-warn-ignored --max-warnings 0 "${f[@]}"'
+  name: eslint（暂存文件，非类型感知快检）
+  entry: bash -c 'f=(); for p in "$@"; do f+=("${p#<子项目>/}"); done; pnpm -C <子项目> exec eslint --config eslint.fast.config.js --no-warn-ignored --max-warnings 0 "${f[@]}"' bash
   language: system
   files: ^<子项目>/.*\.(ts|tsx)$
   pass_filenames: true
@@ -35,7 +35,8 @@
 
 ## 缓存与加速
 
-- pnpm store 缓存 + pnpm-lock.yaml 锁定 + vitest 缓存；快层仅暂存文件、慢层全量的双层分工
+- pnpm store 缓存 + pnpm-lock.yaml 锁定 + vitest 缓存；快层仅暂存文件（含非类型感知 eslint.fast.config.js）、慢层全量的双层分工
+- 动态资源感知调度：按系统空闲核数与可用内存动态调整 CI 并行槽与 vitest workers（内存红线降档防压卡机器，空闲升档缩 wall time；支持显式环境变量回退静态）
 
 ## 微信原生小程序（npm）
 

@@ -5,7 +5,7 @@
 ## 目录与命名
 
 - `data/stack/{技术栈}.md` —— 技术栈宪法条目：小写 kebab-case，主语言 / 运行时在前、框架在后（如 `python-fastapi.md`、`typescript-nextjs.md`、`go.md`）；独立基础设施主题（缓存 / 消息队列等跨栈组件）单独成文件并映射其宪法槽位（如 `redis-stream.md` → A.5）。
-- `data/ci/{语言}.md` —— CI 构建配置段条目：按语言唯一命名（如 `python.md`、`typescript.md`、`go.md`、`java.md`）；同语言多框架差异以条目内小节区分（如「构建（Next.js）」「构建（Vue）」），多 CI 平台分段（GitHub Actions / GitLab CI / Jenkins…）。
+- `data/ci/{语言}.md` —— CI 构建配置段条目：按语言唯一命名（如 `python.md`、`typescript.md`、`go.md`、`java.md`）；同语言多框架差异以条目内小节区分（如「构建（Next.js）」「构建（Vue）」），多 CI 平台分段（GitHub Actions / GitLab CI / Jenkins…）；跨语言编排、动态资源调度与多 worktree 并行隔离配置存 `data/ci/orchestration.md`。
 - 库文件以本技能基准目录为根解析相对路径；查库时目录或文件不存在即按未命中处理。
 
 ## 条目格式
@@ -31,9 +31,10 @@
 | stack | [python-fastapi.md](stack/python-fastapi.md) | CPython ≥3.13 · FastAPI ≥0.140 · SQLAlchemy 2.x async + asyncpg · redis-py ≥8 · uv · ruff · pytest | A.1–A.5 / A.7 / C.3 / C.4 |
 | stack | [typescript-react.md](stack/typescript-react.md) | Node ≥24 · pnpm ≥12 · React ≥19 · TS strict · Vite ≥8 · TanStack Router/Query · vitest（UI 分节：Tailwind 4 + shadcn / antd 6） | A.1–A.3 / A.5 / A.7 / C.4（A.4 无 DB 省略） |
 | stack | [typescript-miniprogram.md](stack/typescript-miniprogram.md) | 微信原生小程序 · TypeScript strict · TDesign ≥2.12.0 线 · echarts-for-weixin（canvas 2d）· npm（pnpm 布局约束见条目）· 基础库按依赖综合取值（隐私 ≥2.32.3） | A.1 / A.2 / A.3 / A.5 / A.7 / C.3 / C.4 + 附加分节（隐私授权 / 广告 / 敏感词扫描）（A.4 无 DB 省略，A.6 无额外约束省略） |
-| ci | [java.md](ci/java.md) | Maven/mvnw · Spotless · Surefire · springdoc spec 防漂移 · Flyway 号段校验 · Testcontainers（合干层探测） | 快层 / 慢层 / 合干层（本地双层 CI） |
-| ci | [python.md](ci/python.md) | uv · ruff · pytest marker 分层 · FastAPI spec 防漂移 | 同上 |
-| ci | [typescript.md](ci/typescript.md) | pnpm · eslint · prettier · vitest · gen:api 防漂移；含「微信原生小程序（npm）」小节（tsc --noEmit 独立门禁 / 构建 npm 非空校验 / 敏感词扫描 / miniprogram-ci 纪律） | 同上 |
+| ci | [orchestration.md](ci/orchestration.md) | 多语言本地双层 CI 编排（pre-commit + gate/all）· 动态资源感知调度 · 多 worktree 执行区四变量隔离 · Redis DB 15 端口申领注册协议；附完整可裁剪示例（`ci/examples/{pre-commit-config.yaml,ci_change.sh,ci.sh}`） | 定位层 CI 总则 / 并行开发隔离 / 编排脚本与示例 |
+| ci | [java.md](ci/java.md) | Maven/mvnw · Spotless（点通配暂存文件 + `$0` 占位）· Checkstyle/PMD/SpotBugs · JaCoCo 覆盖率分层 · springdoc spec 防漂移 · Flyway 号段校验 · 多区隔离与 Testcontainers | 快层 / 慢层 / 合干层（本地双层 CI） |
+| ci | [python.md](ci/python.md) | uv · ruff（`$0` 占位）· pytest marker & 覆盖率分层 · AI 质量库从零重放与 Redis `-n` 隔离 · FastAPI spec 防漂移 | 同上 |
+| ci | [typescript.md](ci/typescript.md) | pnpm · eslint（fast config + `$0` 占位）· stylelint · prettier · vitest 动态 workers · gen:api 防漂移；含「微信原生小程序（npm）」小节 | 同上 |
 
 ## 维护纪律
 

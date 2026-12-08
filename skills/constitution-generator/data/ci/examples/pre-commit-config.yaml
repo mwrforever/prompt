@@ -1,0 +1,106 @@
+# ============================================================
+# 本地双层 CI 快层示例配置（git commit 触发；慢层 push/合干见 scripts/ci.sh）
+# 纪律：--no-verify 绕过视为违规；归档/日志目录整体排除出门禁范围
+# 排除说明：mvnw.cmd 与 *.bat 保留工作区 CRLF（cmd.exe 解析需要），豁免 LF 归一
+# 使用时按项目实际子目录名（backend-java / backend-ai / user-web / admin-web）裁剪
+# ============================================================
+default_install_hook_types: [pre-commit, pre-push]
+
+exclude: ^(.superpowers/|scripts/logs/|docs/archive/)
+
+repos:
+  # ---------- 文本卫生（pre-commit-hooks 官方集） ----------
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        name: 尾随空白清理
+        exclude: (^|/)(mvnw\.cmd|.*\.bat)$
+      - id: end-of-file-fixer
+        name: 文件末尾换行补齐
+        exclude: (^|/)(mvnw\.cmd|.*\.bat)$
+      - id: check-yaml
+        name: YAML 语法校验
+        # pnpm-lock.yaml 为多文档生成物（--- 分段），不做单文档语法断言
+        exclude: pnpm-lock\.yaml$
+      - id: check-json
+        name: JSON 语法校验
+        # tsconfig*.json 为 JSONC（含 // 注释），严格 JSON 解析必然失败
+        exclude: tsconfig.*\.json$
+      - id: mixed-line-ending
+        name: 行尾统一为 LF
+        args: [--fix=lf]
+        exclude: (^|/)(mvnw\.cmd|.*\.bat)$
+      - id: detect-private-key
+        name: 私钥泄露检测
+        exclude: scripts/gen-jwt-keys\.sh$
+
+  # ---------- 分支保护 ----------
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch
+        name: main 分支禁直推
+        args: [--branch, main]
+
+  # ---------- 各栈快层（仅暂存文件；慢层全量归 scripts/ci.sh gate） ----------
+  # 注意：所有 bash -c '...' 钩子末尾的裸 `bash` 是 $0 占位——缺位时首个暂存文件名
+  # 会成为 $0 被吞，单文件退化为空参全量、多文件静默漏检首文件。
+  - repo: local
+    hooks:
+      # Java spotless：点通配仅校验暂存 .java（解决 Windows spotlessFiles 反斜杠正则失效，
+      # 同时避免全量 check 误伤并行会话留在工作树的未暂存脏文件）
+      - id: java-spotless
+        name: java spotless（暂存文件校验）
+        entry: bash -c 'export JAVA_HOME="${JAVA_HOME:-/path/to/jdk}" && cd backend-java && f=(); for p in "$@"; do rel="${p#backend-java/}"; [[ -f "${rel}" ]] || continue; if command -v cygpath >/dev/null 2>&1; then abs="$(cygpath -m "$(pwd)/${rel}")"; else abs="$(pwd)/${rel}"; fi; f+=("$(printf "%s" "${abs}" | tr "/" ".")"); done; ((${#f[@]})) || exit 0; ./mvnw -q spotless:check -DspotlessFiles="$(IFS=,; echo "${f[*]}")"' bash
+        language: system
+        files: ^backend-java/.*\.java$
+        pass_filenames: true
+
+      # Python ruff：仅暂存 .py 文件
+      - id: ai-ruff-check
+        name: python ruff check（暂存文件）
+        entry: bash -c 'export PATH="$LOCALAPPDATA/Microsoft/WinGet/Links:$PATH"; cd backend-ai && f=(); for p in "$@"; do f+=("${p#backend-ai/}"); done; uv run ruff check --force-exclude "${f[@]}"' bash
+        language: system
+        files: ^backend-ai/.*\.py$
+        pass_filenames: true
+
+      - id: ai-ruff-format
+        name: python ruff format 校验（暂存文件）
+        entry: bash -c 'export PATH="$LOCALAPPDATA/Microsoft/WinGet/Links:$PATH"; cd backend-ai && f=(); for p in "$@"; do f+=("${p#backend-ai/}"); done; uv run ruff format --check "${f[@]}"' bash
+        language: system
+        files: ^backend-ai/.*\.py$
+        pass_filenames: true
+
+      # 前端 prettier + eslint（非类型感知快检）+ stylelint：仅暂存文件（多前端按需复制）
+      - id: web-prettier
+        name: web prettier 校验（暂存文件）
+        entry: bash -c 'f=(); for p in "$@"; do f+=("${p#user-web/}"); done; pnpm -C user-web exec prettier --check "${f[@]}"' bash
+        language: system
+        files: ^user-web/.*\.(ts|tsx|css|json|html|md|yaml|yml)$
+        pass_filenames: true
+
+      - id: web-eslint
+        name: web eslint（暂存文件，非类型感知快检）
+        entry: bash -c 'f=(); for p in "$@"; do f+=("${p#user-web/}"); done; pnpm -C user-web exec eslint --config eslint.fast.config.js --no-warn-ignored --max-warnings 0 "${f[@]}"' bash
+        language: system
+        files: ^user-web/.*\.(ts|tsx)$
+        pass_filenames: true
+
+      - id: web-stylelint
+        name: web stylelint（暂存文件）
+        entry: bash -c 'f=(); for p in "$@"; do f+=("${p#user-web/}"); done; pnpm -C user-web exec stylelint --max-warnings=0 "${f[@]}"' bash
+        language: system
+        files: ^user-web/.*\.css$
+        pass_filenames: true
+
+  # ---------- pre-push 慢层委托 ----------
+  - repo: local
+    hooks:
+      - id: ci-gate
+        name: push 前慢层门禁（ci.sh gate：按改动栈并行 + 按需契约防漂移）
+        entry: bash scripts/ci.sh gate
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
